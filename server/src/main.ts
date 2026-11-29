@@ -12,6 +12,15 @@ import { env, isProduction } from "./config/env";
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  /*
+   * In production the web app proxies /api to this server over loopback, so
+   * every request arrives from 127.0.0.1. Trusting only loopback proxies lets
+   * req.ip come from X-Forwarded-For — without it the auth rate limit would
+   * count all visitors as one. A forwarded header from anywhere else is
+   * ignored, so a client cannot spoof its address.
+   */
+  app.set("trust proxy", "loopback");
+
   app.use(helmet());
   app.use(morgan(isProduction ? "combined" : "dev"));
   app.use(cookieParser());

@@ -28,6 +28,14 @@ const schema = z.object({
    * keeps working unchanged.
    */
   GOOGLE_CLIENT_ID: z.string().optional(),
+  /**
+   * Whether session cookies carry the `Secure` flag. Defaults to on in
+   * production. Browsers refuse a Secure cookie over plain HTTP, so a
+   * deployment reached by bare IP with no TLS sets this to "false" — otherwise
+   * sign-in "succeeds" and the cookie is silently dropped. Turn it back on (or
+   * remove it) as soon as the site is served over HTTPS.
+   */
+  COOKIE_SECURE: z.enum(["true", "false"]).optional(),
 });
 
 const withMailCheck = schema.refine(
@@ -62,3 +70,6 @@ if (!parsed.success) {
 export const env = parsed.data;
 
 export const isProduction = env.NODE_ENV === "production";
+
+export const cookieSecure =
+  env.COOKIE_SECURE === undefined ? isProduction : env.COOKIE_SECURE === "true";
