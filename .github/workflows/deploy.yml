@@ -1,0 +1,69 @@
+name: Deploy
+
+# Every merge to main that touches the app is checked, then deployed to the
+# server. The server decides what to rebuild: only web/ when the frontend
+# changed, only server/ when the API changed (see deploy/deploy.sh).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "server/**"
+      - "deploy/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+# Deploys queue up rather than overlap or cancel each other half-way.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            web/package-lock.json
+      - name: API
+        working-directory: server
+        run: npm ci --no-audit --no-fund && npm run typecheck
+      - name: Web
+        working-directory: web
+        run: npm ci --no-audit --no-fund && npm run typecheck && npm run lint
+
+  deploy:
+    name: Deploy to server
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Prepare SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Deploy ${{ github.sha }}
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        # The key may only run the deploy entry point (pinned on the server);
+        # the argument is the commit this workflow checked.
+        run: >
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes
+          -o ServerAliveInterval=30
+          "$DEPLOY_USER@$DEPLOY_HOST" "${{ github.sha }}"

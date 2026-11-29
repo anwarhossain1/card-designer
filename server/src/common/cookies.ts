@@ -1,5 +1,5 @@
 import type { CookieOptions, Response } from "express";
-import { isProduction } from "../config/env";
+import { cookieSecure } from "../config/env";
 
 export const ACCESS_COOKIE = "cc_access";
 export const REFRESH_COOKIE = "cc_refresh";
@@ -22,7 +22,8 @@ const GUEST_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
  */
 const base: CookieOptions = {
   httpOnly: true,
-  secure: isProduction,
+  // On in production unless COOKIE_SECURE=false (plain-HTTP deployments).
+  secure: cookieSecure,
   sameSite: "strict",
   path: "/",
 };

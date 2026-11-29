@@ -12,6 +12,16 @@ import { env, isProduction } from "./config/env";
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  /*
+   * In production the edge proxy (deploy/edge.cjs) forwards /api to this
+   * server over loopback, so every request arrives from 127.0.0.1. The edge
+   * replaces X-Forwarded-For with the real connection address, and trusting
+   * only loopback proxies makes that the req.ip — without it the auth rate
+   * limit would count all visitors as one. A forwarded header from anywhere
+   * else is ignored, so a client cannot spoof its address.
+   */
+  app.set("trust proxy", "loopback");
+
   app.use(helmet());
   app.use(morgan(isProduction ? "combined" : "dev"));
   app.use(cookieParser());
@@ -31,8 +41,15 @@ async function bootstrap() {
   // Lets Nest close the Mongo connection on SIGINT/SIGTERM before exiting.
   app.enableShutdownHooks();
 
-  await app.listen(env.PORT);
-  Logger.log(`API listening on http://localhost:${env.PORT}/api`, "Bootstrap");
+  if (env.HOST) {
+    await app.listen(env.PORT, env.HOST);
+  } else {
+    await app.listen(env.PORT);
+  }
+  Logger.log(
+    `API listening on http://${env.HOST ?? "localhost"}:${env.PORT}/api`,
+    "Bootstrap",
+  );
 }
 
 void bootstrap();
