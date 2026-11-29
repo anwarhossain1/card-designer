@@ -13,11 +13,12 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   /*
-   * In production the web app proxies /api to this server over loopback, so
-   * every request arrives from 127.0.0.1. Trusting only loopback proxies lets
-   * req.ip come from X-Forwarded-For — without it the auth rate limit would
-   * count all visitors as one. A forwarded header from anywhere else is
-   * ignored, so a client cannot spoof its address.
+   * In production the edge proxy (deploy/edge.cjs) forwards /api to this
+   * server over loopback, so every request arrives from 127.0.0.1. The edge
+   * replaces X-Forwarded-For with the real connection address, and trusting
+   * only loopback proxies makes that the req.ip — without it the auth rate
+   * limit would count all visitors as one. A forwarded header from anywhere
+   * else is ignored, so a client cannot spoof its address.
    */
   app.set("trust proxy", "loopback");
 

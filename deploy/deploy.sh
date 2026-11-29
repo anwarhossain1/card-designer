@@ -19,13 +19,15 @@
 #   {server,web}/releases/     one folder per deployed commit
 #   {server,web}/current       symlink to the live release
 #   {server,web}/DEPLOYED      commit sha of the live release
+#   edge/edge.cjs              public proxy on :8090 (deploy/edge.cjs)
 set -Eeuo pipefail
 
 APP_ROOT="${APP_ROOT:-$HOME/apps/card-designer}"
 REPO="$APP_ROOT/repo"
 KEEP_RELEASES=3
 API_HEALTH_URL="http://127.0.0.1:${CARDCRAFT_API_PORT:-4100}/api/health"
-WEB_PORT="${CARDCRAFT_WEB_PORT:-8090}"
+WEB_INTERNAL_URL="http://127.0.0.1:${CARDCRAFT_WEB_INTERNAL_PORT:-8091}/"
+EDGE_URL="http://127.0.0.1:${CARDCRAFT_WEB_PORT:-8090}"
 ECOSYSTEM="$REPO/deploy/ecosystem.config.cjs"
 
 log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
@@ -39,15 +41,17 @@ STAMP="$(date -u +%Y%m%d%H%M%S)"
 exec 9>"$APP_ROOT/deploy.lock"
 flock -w 1200 9 || die "timed out waiting for another deploy to finish"
 
-# True when this side has to be (re)deployed at $SHA.
+# True when $1 has to be (re)deployed at $SHA: never deployed, FORCE=1, or
+# any of the remaining paths changed since its last deploy.
 needs_deploy() {
-  local side="$1" marker="$APP_ROOT/$1/DEPLOYED" previous
+  local name="$1" marker="$APP_ROOT/$1/DEPLOYED" previous
+  shift
   [[ "${FORCE:-0}" == 1 ]] && return 0
-  [[ -L "$APP_ROOT/$side/current" && -f "$marker" ]] || return 0
+  [[ -f "$marker" ]] || return 0
   previous="$(cat "$marker")"
   [[ "$previous" == "$SHA" ]] && return 1
   git cat-file -e "${previous}^{commit}" 2>/dev/null || return 0
-  ! git diff --quiet "$previous" "$SHA" -- "$side" deploy
+  ! git diff --quiet "$previous" "$SHA" -- "$@"
 }
 
 # Exports $side at $SHA into a fresh release folder and prints its path.
@@ -81,6 +85,15 @@ prune_releases() {
     done
 }
 
+# (Re)starts one PM2 app from the ecosystem file. Delete-then-start rather
+# than reload: these run in fork mode, where a reload is a restart anyway, and
+# a reload would keep stale settings (a changed port or args) from the old
+# definition.
+pm2_restart() {
+  pm2 delete "$1" >/dev/null 2>&1 || true
+  pm2 start "$ECOSYSTEM" --only "$1" >/dev/null
+}
+
 # Switches $side to $dir, restarts it and checks $url; on failure goes back
 # to the previous release (if there is one) and fails the deploy.
 go_live() {
@@ -88,7 +101,7 @@ go_live() {
   [[ -L "$APP_ROOT/$side/current" ]] && previous="$(readlink -f "$APP_ROOT/$side/current")"
 
   switch_current "$side" "$dir"
-  pm2 startOrReload "$ECOSYSTEM" --only "$app" --update-env >/dev/null
+  pm2_restart "$app"
 
   if wait_for "$url"; then
     printf '%s\n' "$SHA" >"$APP_ROOT/$side/DEPLOYED"
@@ -99,7 +112,7 @@ go_live() {
   if [[ -n "$previous" ]]; then
     log "$side failed its health check; rolling back to $(basename "$previous")"
     switch_current "$side" "$previous"
-    pm2 startOrReload "$ECOSYSTEM" --only "$app" --update-env >/dev/null
+    pm2_restart "$app"
   fi
   pm2 logs "$app" --lines 40 --nostream || true
   die "$side did not become healthy at $url"
@@ -128,20 +141,31 @@ deploy_web() {
     npm ci --no-audit --no-fund --loglevel=error
     npm run build
   )
-  go_live web cardcraft-web "$dir" "http://127.0.0.1:$WEB_PORT/"
+  go_live web cardcraft-web "$dir" "$WEB_INTERNAL_URL"
   prune_releases web
+}
+
+# The edge proxy is a single dependency-free file; no release folders needed.
+deploy_edge() {
+  mkdir -p "$APP_ROOT/edge"
+  cp "$REPO/deploy/edge.cjs" "$APP_ROOT/edge/edge.cjs"
+  pm2_restart cardcraft-edge
+  wait_for "$EDGE_URL/" || die "edge proxy did not start on $EDGE_URL"
+  printf '%s\n' "$SHA" >"$APP_ROOT/edge/DEPLOYED"
+  log "edge is live at ${SHA:0:7}"
 }
 
 log "deploying ${SHA:0:7} ($(git log -1 --format=%s "$SHA"))"
 deployed_any=0
 
 # The API goes first: a new frontend may depend on a new endpoint.
-if needs_deploy server; then deploy_server; deployed_any=1; else log "server: unchanged, skipped"; fi
-if needs_deploy web; then deploy_web; deployed_any=1; else log "web: unchanged, skipped"; fi
+if needs_deploy server server deploy; then deploy_server; deployed_any=1; else log "server: unchanged, skipped"; fi
+if needs_deploy web web deploy; then deploy_web; deployed_any=1; else log "web: unchanged, skipped"; fi
+if needs_deploy edge deploy/edge.cjs deploy/ecosystem.config.cjs; then deploy_edge; deployed_any=1; else log "edge: unchanged, skipped"; fi
 
 if ((deployed_any)); then
-  # Remember the process list so both apps come back after a reboot.
+  # Remember the process list so everything comes back after a reboot.
   pm2 save >/dev/null
-  wait_for "http://127.0.0.1:$WEB_PORT/api/health" || die "web is up but /api does not reach the API"
+  wait_for "$EDGE_URL/api/health" || die "the site is up but /api does not reach the API"
 fi
 log "done"

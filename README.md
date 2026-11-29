@@ -218,6 +218,50 @@ sign-in: the design is still in the browser, and refusing entry over it helps
 nobody. Guests are capped at 10 designs against an account's 50, since a guest
 id is self-issued by anyone who can set a cookie.
 
+## Deployment
+
+Production runs on a single VPS under PM2, next to other projects, and is
+reached at `http://<server-ip>:8090` until there is a domain.
+
+```
+browser ──► :8090  cardcraft-edge  (deploy/edge.cjs)
+                     ├─ /api/* ──► 127.0.0.1:4100  cardcraft-api  (Nest) ──► MongoDB (local)
+                     └─ rest   ──► 127.0.0.1:8091  cardcraft-web  (next start)
+```
+
+One origin serves both, so there is no CORS and the session cookies are
+first-party (`NEXT_PUBLIC_API_URL=/api`). The edge is a small dependency-free
+proxy whose real job is `X-Forwarded-For`: it replaces the header with the
+connection's address, and the API trusts only loopback proxies, so rate
+limiting sees real, unspoofable client addresses. (Next's own rewrites pass a
+client's header through untouched, which is why they are not used.) nginx can
+take this role once there is a domain.
+
+Without TLS the server sets `COOKIE_SECURE=false`, since browsers drop Secure
+cookies over plain HTTP. Put the site behind HTTPS and remove that line.
+
+**Pipeline.** Every push to `main` that touches `web/`, `server/` or `deploy/`
+runs `.github/workflows/deploy.yml`: typecheck and lint, then SSH to the server
+with a key that is only allowed to run `deploy/entry.sh`, passing the commit
+that was checked. The server rebuilds only the side whose folder changed. Each
+build lands in its own release folder, `current` is switched once the build
+succeeds, and the switch is undone if the health check fails.
+
+**On the server** (`~/apps/card-designer`):
+
+| Path | What |
+| --- | --- |
+| `shared/server.env` | API environment: secrets, `MONGODB_URI`, SMTP |
+| `shared/web.env` | Web build environment: `NEXT_PUBLIC_API_URL=/api` |
+| `{server,web}/current` | The live release |
+| `deploy.log` | Output of every deploy |
+
+Deploy by hand: `~/apps/card-designer/bin/deploy` (add `FORCE=1` to rebuild
+both sides). Processes: `pm2 ls`, logs: `pm2 logs cardcraft-api`.
+
+**GitHub secrets:** `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_HOST`,
+`DEPLOY_USER`.
+
 ## Deliberately not built yet
 
 A vector PDF — text is still rendered at 300 DPI and rasterised, which softens
