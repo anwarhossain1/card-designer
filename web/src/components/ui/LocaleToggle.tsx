@@ -27,7 +27,14 @@ export function LocaleToggle({ compact = false }: { compact?: boolean }) {
       )}
     >
       <Languages className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
-      <span className="font-medium">{LOCALE_LABELS[next]}</span>
+      {/*
+        In compact headers the name drops below 360px wide — the smallest
+        phones cannot fit it beside the logo and the sign-in button. The
+        aria-label and title still say what the button does.
+      */}
+      <span className={cn("font-medium", compact && "hidden min-[360px]:inline")}>
+        {LOCALE_LABELS[next]}
+      </span>
     </button>
   );
 }
