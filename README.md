@@ -251,7 +251,7 @@ succeeds, and the switch is undone if the health check fails.
 
 | Path | What |
 | --- | --- |
-| `shared/server.env` | API environment: secrets, `MONGODB_URI`, SMTP |
+| `shared/server.env` | API environment: secrets, `MONGODB_URI`, SMTP, `HOST=127.0.0.1` |
 | `shared/web.env` | Web build environment: `NEXT_PUBLIC_API_URL=/api` |
 | `{server,web}/current` | The live release |
 | `deploy.log` | Output of every deploy |

@@ -41,8 +41,15 @@ async function bootstrap() {
   // Lets Nest close the Mongo connection on SIGINT/SIGTERM before exiting.
   app.enableShutdownHooks();
 
-  await app.listen(env.PORT);
-  Logger.log(`API listening on http://localhost:${env.PORT}/api`, "Bootstrap");
+  if (env.HOST) {
+    await app.listen(env.PORT, env.HOST);
+  } else {
+    await app.listen(env.PORT);
+  }
+  Logger.log(
+    `API listening on http://${env.HOST ?? "localhost"}:${env.PORT}/api`,
+    "Bootstrap",
+  );
 }
 
 void bootstrap();

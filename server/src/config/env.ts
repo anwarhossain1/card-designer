@@ -6,6 +6,13 @@ const schema = z.object({
     .enum(["development", "test", "production"])
     .default("development"),
   PORT: z.coerce.number().int().positive().default(4000),
+  /**
+   * Interface to listen on. Unset listens on all of them (development). On a
+   * server where a proxy in front reaches the API over loopback, set
+   * 127.0.0.1 so the API is unreachable from outside even if a firewall rule
+   * is loosened.
+   */
+  HOST: z.string().min(1).optional(),
   /** Required since accounts landed — sessions and users need persistence. */
   MONGODB_URI: z.string().min(1),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
