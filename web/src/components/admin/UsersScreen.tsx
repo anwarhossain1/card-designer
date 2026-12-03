@@ -6,7 +6,7 @@ import { useT } from "@/components/i18n/I18nProvider";
 import { Button } from "@/components/ui/Button";
 import { useAdminSession, useAdminUsers } from "@/hooks/useAdmin";
 import type { UserListQuery, UserRole } from "@/lib/api/admin";
-import { UserRow } from "./UserRow";
+import { UserCard, UserRow } from "./UserRow";
 
 const PAGE_SIZE = 25;
 
@@ -109,8 +109,15 @@ export function UsersScreen() {
         </p>
       ) : (
         <>
-          {/* The table scrolls inside its card so the page itself never does. */}
-          <div className="overflow-x-auto rounded-xl border border-hairline bg-panel px-4">
+          {/* Phones: one card per account, actions included. */}
+          <ul className="space-y-3 md:hidden">
+            {data.items.map((user) => (
+              <UserCard key={user.id} user={user} isSelf={user.id === selfId} />
+            ))}
+          </ul>
+
+          {/* Tablet and up: the table, scrolling inside its card if it must. */}
+          <div className="hidden overflow-x-auto rounded-xl border border-hairline bg-panel px-4 md:block">
             <table className="w-full min-w-[56rem] text-left text-sm">
               <thead>
                 <tr className="border-b border-hairline text-xs text-ink-500">

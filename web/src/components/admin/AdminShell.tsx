@@ -46,7 +46,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <Container className="flex h-16 items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <Logo />
-            <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-brand-700">
+            {/* Hidden on phones, where it collided with the header controls;
+                the tab row below already says this is the admin area. */}
+            <span className="hidden rounded-md bg-brand-50 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-brand-700 sm:inline-block">
               {t.title}
             </span>
           </div>

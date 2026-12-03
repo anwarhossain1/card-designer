@@ -39,8 +39,15 @@ export function Navbar() {
           <LocaleToggle compact />
           <ThemeToggle size="sm" />
           <AuthNavAction />
-          <Link href="/editor">
-            <Button size="sm">{t.landing.nav.startDesigning}</Button>
+          {/*
+            Phones get the hero's own, larger "start designing" button instead:
+            with the logo and three controls, this one would not fit and pushed
+            the page wider than the screen.
+          */}
+          <Link href="/editor" className="hidden sm:block">
+            <Button size="sm" className="whitespace-nowrap">
+              {t.landing.nav.startDesigning}
+            </Button>
           </Link>
         </div>
       </Container>

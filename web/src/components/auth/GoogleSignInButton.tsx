@@ -123,12 +123,22 @@ export function GoogleSignInButton({ mode, onSignedIn, onError }: Props) {
       // Re-rendered (not just restyled) on locale change: the label text
       // lives inside Google's iframe, out of this app's reach.
       container.current.replaceChildren();
+      /*
+       * Google draws the button at a fixed pixel width, so a constant here
+       * overflowed small phones (368px in a ~230px form at 320px wide). Fit it
+       * to the space it has, within Google's allowed 200–400px.
+       */
+      const width = Math.max(200, Math.min(368, Math.floor(container.current.clientWidth)));
+      // Google grows the button to fit its label regardless of `width`, and
+      // the Bangla "sign up with Google" is long enough to burst a narrow
+      // card. Below 300px the shorter "continue with Google" is used instead.
+      const narrow = width < 300;
       google.renderButton(container.current, {
         type: "standard",
         theme: "outline",
         size: "large",
-        text: mode === "sign-up" ? "signup_with" : "signin_with",
-        width: 368,
+        text: narrow ? "continue_with" : mode === "sign-up" ? "signup_with" : "signin_with",
+        width,
         locale,
         logo_alignment: "center",
       });
