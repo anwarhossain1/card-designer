@@ -13,8 +13,8 @@ type RequestOptions = Parameters<typeof apiRequest>[1];
 
 /**
  * An admin page can sit open longer than the access cookie lives. A 401 gets
- * one silent refresh and a retry, the same trade `fetchSession` makes, so an
- * admin who went for tea comes back to a working page rather than an error.
+ * one silent refresh and a retry, so an admin who went for tea comes back to a
+ * working page rather than an error.
  */
 async function adminRequest<T>(path: string, options?: RequestOptions): Promise<T> {
   try {

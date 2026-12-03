@@ -1,4 +1,4 @@
-import { ApiError, apiRequest } from "./client";
+import { apiRequest } from "./client";
 
 export interface AuthUser {
   id: string;
@@ -49,21 +49,10 @@ export const resetPassword = (body: {
 /**
  * The signed-in user, or null.
  *
- * A 401 here is the ordinary case rather than a failure: the access cookie
- * lasts minutes while the refresh cookie lasts a week, so one silent refresh
- * is what separates "signed out" from "sat still for a quarter of an hour".
- * Refresh returns the user as well, so the retry costs one request, not two.
+ * One request: the server answers with the user, renews an expired access
+ * cookie from the refresh cookie when it can, or says null for a guest — all
+ * as 200s. (Asking /me and then /refresh logged two 401s in the console on
+ * every page a guest opened.)
  */
-export async function fetchSession(): Promise<AuthUser | null> {
-  try {
-    return await apiRequest<AuthUser>("/auth/me");
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 401) throw error;
-  }
-
-  try {
-    return await apiRequest<AuthUser>("/auth/refresh", { method: "POST" });
-  } catch {
-    return null;
-  }
-}
+export const fetchSession = () =>
+  apiRequest<AuthUser | null>("/auth/session", { method: "POST" });

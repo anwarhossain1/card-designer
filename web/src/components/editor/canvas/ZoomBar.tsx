@@ -17,7 +17,9 @@ export function ZoomBar() {
   const toggleView = useUiStore((state) => state.toggleView);
 
   return (
-    <div className="flex h-11 shrink-0 items-center justify-between gap-4 border-t border-hairline bg-panel px-3">
+    // A size container: the label below depends on this bar's own width,
+    // which the open side panels decide, not on the window's.
+    <div className="@container flex h-11 shrink-0 items-center justify-between gap-4 border-t border-hairline bg-panel px-3">
       <div className="flex items-center gap-1">
         <SideSwitcher />
         <span aria-hidden className="mx-1.5 h-5 w-px bg-hairline" />
@@ -46,7 +48,13 @@ export function ZoomBar() {
         >
           <Ruler className="h-4 w-4" />
         </IconButton>
-        <span className="ml-2 hidden text-xs text-ink-400 lg:inline">
+        {/*
+          Shown only when the bar has room for it. Keyed to the window width
+          (lg) it appeared at 1024px with both side panels open, wrapped into
+          a 28px-wide column and made the editor taller than the screen,
+          pushing the top bar out of view.
+        */}
+        <span className="ml-2 hidden whitespace-nowrap text-xs text-ink-400 @2xl:inline">
           {t.cardSpec}
         </span>
       </div>

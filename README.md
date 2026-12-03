@@ -131,6 +131,12 @@ so a token that is not found was already used and buys nothing. Refresh tokens
 are stored as SHA-256 hashes, capped at five concurrent sessions per account,
 and `tokenVersion` invalidates every session at once.
 
+Pages learn who is signed in with one `POST /auth/session`: it returns the
+user, renews an expired access cookie from the refresh cookie, or returns
+`null` for a guest — always a 200, because being signed out is not an error.
+It is the one auth route outside the rate limit, since it takes no password
+and runs on every page load.
+
 Password reset emails a single-use token that lasts 15 minutes; only its
 SHA-256 is stored, so the database never holds a working link. Completing a
 reset spends the token, drops every stored session and moves `tokenVersion` —
@@ -265,11 +271,15 @@ both sides). Processes: `pm2 ls`, logs: `pm2 logs cardcraft-api`.
 ## Deliberately not built yet
 
 A vector PDF — text is still rendered at 300 DPI and rasterised, which softens
-slightly in print. Renaming from the designs grid; the editor's name field is
-the only way, and it is the natural place for it. Google sign-in, email
-verification, collaboration, print ordering, payments, and a template
+slightly in print. Several cards per print sheet; the bulk PDF puts one card
+on each page. Renaming from the designs grid; the editor's name field is the
+only way, and it is the natural place for it. Account settings — changing a
+password while signed in, changing email, deleting an account — and email
+verification. Collaboration, print ordering, payments, and a template
 marketplace. Editing an admin template's design after it is saved — today it
-is re-saved under a new slug and the old one deleted. Export still trims at
-the card edge — bleed and crop marks are configured but not yet emitted. The
+is re-saved under a new slug and the old one deleted. Automated tests. The
 document model, module boundaries and API envelope are shaped to absorb these
 without a rewrite.
+
+Google sign-in is built but needs a real domain: Google does not accept a
+bare IP address as a sign-in origin, so the IP deployment leaves it off.

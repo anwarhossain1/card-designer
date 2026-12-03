@@ -8,9 +8,10 @@ import {
   Post,
   Req,
   Res,
+  UnauthorizedException,
   UseGuards,
 } from "@nestjs/common";
-import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
+import { SkipThrottle, Throttle, ThrottlerGuard } from "@nestjs/throttler";
 import type { Request, Response } from "express";
 import {
   GUEST_COOKIE,
@@ -116,6 +117,47 @@ export class AuthController {
       request.get("user-agent"),
     );
     return this.respond(response, session);
+  }
+
+  /**
+   * Who this browser is, in one call, for every page load: the user, a
+   * session renewed from the refresh cookie, or null for a guest.
+   *
+   * "Signed out" is an answer here, not a failure, so it comes back as 200 with
+   * null. Asking `/me` and then `/refresh` gave every guest page view two 401s
+   * in the browser console and twice the round trips.
+   *
+   * Not rate limited: it takes no password, refresh tokens are signed so
+   * there is nothing to guess, and it runs on every page a visitor opens — a
+   * limit sized for sign-in attempts would trip on ordinary browsing.
+   */
+  @Public()
+  @SkipThrottle()
+  @Post("session")
+  @HttpCode(HttpStatus.OK)
+  async session(
+    @CurrentUser() user: AuthUser | undefined,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    try {
+      if (user) return await this.auth.me(user.userId);
+
+      const refreshToken = readCookie(request, REFRESH_COOKIE);
+      if (!refreshToken) return null;
+
+      const session = await this.auth.refresh(
+        refreshToken,
+        request.get("user-agent"),
+      );
+      return this.respond(response, session);
+    } catch (error) {
+      if (!(error instanceof UnauthorizedException)) throw error;
+      // A spent, forged or orphaned session: drop the cookies so the browser
+      // stops presenting them, and answer as for a guest.
+      clearSessionCookies(response);
+      return null;
+    }
   }
 
   @Public()
