@@ -78,8 +78,8 @@ export const auth = {
     unavailable: "Google sign-in is not available right now.",
     failed: "Google sign-in did not go through. Try again.",
   },
-  /** Designs are still on this device until saved projects land. */
+  /** Signing in claims the designs this browser made as a guest. */
   localNote:
-    "Your current design stays in this browser for now — signing in does not move it yet.",
+    "Anything you designed before signing in comes with you — it moves into your account.",
   backHome: "Back to home",
 };
